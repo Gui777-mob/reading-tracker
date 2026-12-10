@@ -27,6 +27,7 @@ export const STATUS_RULES = Object.freeze({
 
 export const GRADE = Object.freeze({ MIN: 0, MAX: 10, STEP: 0.5 });
 export const MISSING = '-';
-export const ROUTES = ['dashboard', 'books', 'authors', 'reading-log', 'settings'];
+export const ROUTES = ['dashboard', 'books', 'authors', 'reading-log', 'centuries', 'nationalities', 'statistics', 'settings'];
 export const DEFAULT_ROUTE = 'dashboard';
 export const DEFAULT_LOG_SORT = Object.freeze({ key: 'yearRead', dir: 'desc' });
+export const AUTH_STORAGE_KEY = 'readingTracker.auth.v1';

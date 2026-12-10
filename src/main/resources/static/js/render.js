@@ -1,8 +1,9 @@
 // View rendering (UI only). Receives plain data and callbacks; never touches storage.
 import { h, clear } from './dom.js';
 import { T } from './strings.js';
-import { MISSING } from './constants.js';
+import { MISSING, STATUSES, FORMS } from './constants.js';
 import { formatDate, formatYear, formatGrade, statusSlug } from './utils.js';
+import { destroyCharts, renderBooksPerYearChart, renderAvgGradePerYearChart, renderAvgGradeByFormChart } from './charts.js';
 
 const pageHead = (title, subtitle, actions = []) =>
   h('header', { class: 'page-head' },
@@ -23,8 +24,8 @@ function table({ columns, rows, head }) {
   return h('div', { class: 'table-wrap' },
     h('table', { class: 'table' },
       head ?? h('thead', {}, h('tr', {}, columns.map((c) => h('th', { scope: 'col', class: c.class }, c.label)))),
-      h('tbody', {}, rows.map((row) =>
-        h('tr', {}, columns.map((c) => h('td', { class: c.class, dataset: { label: c.label } }, c.render(row))))))));
+      h('tbody', {}, rows.map((row, idx) =>
+        h('tr', {}, columns.map((c) => h('td', { class: c.class, dataset: { label: c.label } }, c.render(row, idx))))))));
 }
 
 const rowActions = (...buttons) => h('div', { class: 'row-actions' }, buttons);
@@ -155,12 +156,38 @@ export function mountAuthors(root, { onSearch, onAdd, onEdit, onDelete }) {
   };
 }
 
-// ---- Reading Log ---------------------------------------------------------
+// ---- Reading Log (FR-05 & FR-08) -----------------------------------------
 const SORT_KEYS = ['title', 'authors', 'status', 'yearRead', 'grade'];
 
-export function mountReadingLog(root, { onAdd, onEdit, onDelete, onReread, onSort, onSortKey, onSortDir }) {
+function populateSelect(sel, placeholder, options, current) {
+  clear(sel);
+  sel.append(h('option', { value: '' }, placeholder));
+  options.forEach(({ value, label }) => sel.append(h('option', { value: String(value), selected: String(value) === String(current ?? '') }, label)));
+}
+
+export function mountReadingLog(root, { onAdd, onEdit, onDelete, onReread, onSort, onSortKey, onSortDir, onFilterChange, onClearFilters }) {
   clear(root);
   const L = T.readingLog;
+  const F = L.filters;
+
+  const searchInput = h('input', { type: 'search', class: 'search', placeholder: F.searchPlaceholder, 'aria-label': F.searchLabel, autocomplete: 'off' });
+  const statusSel = h('select', { class: 'filter-sel', 'aria-label': F.allStatuses });
+  const yearSel = h('select', { class: 'filter-sel', 'aria-label': F.allYears });
+  const authorSel = h('select', { class: 'filter-sel', 'aria-label': F.allAuthors });
+  const formSel = h('select', { class: 'filter-sel', 'aria-label': F.allForms });
+  const themeSel = h('select', { class: 'filter-sel', 'aria-label': F.allThemes });
+  const clearBtn = button(F.clear, 'btn-secondary btn-small', () => {
+    searchInput.value = '';
+    onClearFilters();
+  });
+
+  searchInput.addEventListener('input', () => onFilterChange({ query: searchInput.value }));
+  statusSel.addEventListener('change', () => onFilterChange({ status: statusSel.value }));
+  yearSel.addEventListener('change', () => onFilterChange({ yearRead: yearSel.value }));
+  authorSel.addEventListener('change', () => onFilterChange({ authorId: authorSel.value }));
+  formSel.addEventListener('change', () => onFilterChange({ form: formSel.value }));
+  themeSel.addEventListener('change', () => onFilterChange({ themeId: themeSel.value }));
+
   const keySel = h('select', { 'aria-label': L.sortBy }, SORT_KEYS.map((k) => h('option', { value: k }, L.columns[k])));
   keySel.addEventListener('change', () => onSortKey(keySel.value));
   const dirBtn = h('button', { type: 'button', class: 'btn btn-secondary btn-small', onclick: onSortDir });
@@ -168,7 +195,8 @@ export function mountReadingLog(root, { onAdd, onEdit, onDelete, onReread, onSor
   const host = h('div', {});
   root.append(
     pageHead(L.title, L.subtitle, [button(L.add, 'btn-primary', onAdd)]),
-    h('div', { class: 'toolbar mobile-sort' }, h('label', {}, L.sortBy, ' ', keySel), dirBtn, count),
+    h('div', { class: 'filter-bar' }, searchInput, statusSel, yearSel, authorSel, formSel, themeSel, clearBtn, count),
+    h('div', { class: 'toolbar mobile-sort' }, h('label', {}, L.sortBy, ' ', keySel), dirBtn),
     host);
 
   const columns = [
@@ -184,13 +212,25 @@ export function mountReadingLog(root, { onAdd, onEdit, onDelete, onReread, onSor
   ];
 
   return {
-    update({ rows, sort, total }) {
+    update({ rows, sort, total, filters, options }) {
       clear(host);
-      count.textContent = String(total);
+      searchInput.value = filters.query ?? '';
+      populateSelect(statusSel, F.allStatuses, STATUSES.map((s) => ({ value: s, label: s })), filters.status);
+      populateSelect(yearSel, F.allYears, options.years.map((y) => ({ value: y, label: String(y) })), filters.yearRead);
+      populateSelect(authorSel, F.allAuthors, options.authors.map((a) => ({ value: a.id, label: a.name })), filters.authorId);
+      populateSelect(formSel, F.allForms, FORMS.map((f) => ({ value: f, label: f })), filters.form);
+      populateSelect(themeSel, F.allThemes, options.themes.map((t) => ({ value: t.id, label: t.name })), filters.themeId);
+
+      const hasFilter = Object.values(filters).some(Boolean);
+      clearBtn.hidden = !hasFilter;
+      count.textContent = F.count(rows.length, total);
       keySel.value = sort.key;
       dirBtn.textContent = sort.dir === 'asc' ? L.ascending : L.descending;
+
       if (!rows.length) {
-        host.append(emptyState({ title: L.empty.title, text: L.empty.text, actionLabel: L.add, onAction: onAdd }));
+        host.append(total === 0
+          ? emptyState({ title: L.empty.title, text: L.empty.text, actionLabel: L.add, onAction: onAdd })
+          : emptyState({ title: F.noMatch, text: '' }));
         return;
       }
       const head = h('thead', {}, h('tr', {}, columns.map((c) => {
@@ -200,6 +240,138 @@ export function mountReadingLog(root, { onAdd, onEdit, onDelete, onReread, onSor
           h('button', { type: 'button', class: 'sort-btn', onclick: () => onSort(c.key) }, c.label));
       })));
       host.append(table({ columns, rows, head }));
+    },
+  };
+}
+
+// ---- Books by Century (FR-10) --------------------------------------------
+export function mountCenturies(root) {
+  clear(root);
+  const C = T.centuries;
+  const host = h('div', { class: 'group-stack' });
+  root.append(pageHead(C.title, C.subtitle), host);
+
+  const columns = [
+    { label: C.columns.title, class: 'cell-title', render: (b) => b.title },
+    { label: C.columns.authors, render: (b) => (b.authors.length ? b.authors.join(', ') : MISSING) },
+    { label: C.columns.year, class: 'cell-num', render: (b) => formatYear(b.publicationYear) },
+  ];
+
+  return {
+    update({ groups }) {
+      clear(host);
+      if (!groups.length) {
+        host.append(emptyState({ title: C.empty.title, text: C.empty.text }));
+        return;
+      }
+      groups.forEach((g) => {
+        host.append(h('section', { class: 'group-section' },
+          h('div', { class: 'group-head' },
+            h('h2', {}, g.centuryLabel),
+            h('span', { class: 'count' }, C.count(g.books.length))),
+          table({ columns, rows: g.books })));
+      });
+    },
+  };
+}
+
+// ---- Authors by Nationality (FR-11) --------------------------------------
+export function mountNationalities(root) {
+  clear(root);
+  const N = T.nationalities;
+  const host = h('div', { class: 'group-stack' });
+  root.append(pageHead(N.title, N.subtitle), host);
+
+  const columns = [
+    { label: N.columns.name, class: 'cell-title', render: (a) => a.name },
+    { label: N.columns.born, render: (a) => formatDate(a.birthDate) },
+    { label: N.columns.died, render: (a) => formatDate(a.deathDate) },
+    { label: N.columns.age, class: 'cell-num', render: (a) => (a.age === null ? MISSING : (a.alive ? N.ageAlive(a.age) : String(a.age))) },
+    { label: N.columns.readBooks, render: (a) => (a.readBookTitles.length ? a.readBookTitles.join(', ') : MISSING) },
+  ];
+
+  return {
+    update({ groups }) {
+      clear(host);
+      if (!groups.length) {
+        host.append(emptyState({ title: N.empty.title, text: N.empty.text }));
+        return;
+      }
+      groups.forEach((g) => {
+        host.append(h('section', { class: 'group-section' },
+          h('div', { class: 'group-head' },
+            h('h2', {}, g.countryName),
+            h('span', { class: 'count' }, N.count(g.authors.length))),
+          table({ columns, rows: g.authors })));
+      });
+    },
+  };
+}
+
+// ---- Statistics & Charts (FR-12 & FR-13) ---------------------------------
+export function mountStatistics(root) {
+  clear(root);
+  destroyCharts();
+  const S = T.statistics;
+  const host = h('div', { class: 'stats-stack' });
+  root.append(pageHead(S.title, S.subtitle), host);
+
+  return {
+    update({ stats }) {
+      destroyCharts();
+      clear(host);
+
+      const c1 = h('canvas', { 'aria-label': S.booksPerYear });
+      const c2 = h('canvas', { 'aria-label': S.avgGradePerYear });
+      const c3 = h('canvas', { 'aria-label': S.avgGradeByForm });
+
+      host.append(
+        h('div', { class: 'panels' },
+          h('section', { class: 'panel' },
+            h('h2', {}, S.booksPerYear),
+            stats.booksReadPerYear.length
+              ? h('div', { class: 'chart-wrap' }, c1)
+              : h('p', { class: 'muted' }, S.empty)),
+          h('section', { class: 'panel' },
+            h('h2', {}, S.avgGradePerYear),
+            stats.averageGradePerYear.length
+              ? h('div', { class: 'chart-wrap' }, c2)
+              : h('p', { class: 'muted' }, S.empty)),
+          h('section', { class: 'panel' },
+            h('h2', {}, S.avgGradeByForm),
+            stats.averageGradeByForm.length
+              ? h('div', { class: 'chart-wrap' }, c3)
+              : h('p', { class: 'muted' }, S.empty)),
+          h('section', { class: 'panel' },
+            h('h2', {}, S.avgGradeByNationality),
+            stats.averageGradeByNationality.length
+              ? table({
+                columns: [
+                  { label: S.columns.nationality, render: (r) => r.category },
+                  { label: S.columns.avgGrade, class: 'cell-num', render: (r) => r.averageGrade.toFixed(2) },
+                  { label: S.columns.graded, class: 'cell-num', render: (r) => String(r.gradedCount) },
+                ],
+                rows: stats.averageGradeByNationality,
+              })
+              : h('p', { class: 'muted' }, S.empty))),
+        h('section', { class: 'panel' },
+          h('h2', {}, S.topBooks),
+          stats.topRatedBooks.length
+            ? table({
+              columns: [
+                { label: S.columns.rank, class: 'cell-num', render: (_, idx) => String(idx + 1) },
+                { label: S.columns.title, class: 'cell-title', render: (r) => r.title },
+                { label: S.columns.authors, render: (r) => (r.authors.length ? r.authors.join(', ') : MISSING) },
+                { label: S.columns.year, class: 'cell-num', render: (r) => orMissing(r.yearRead) },
+                { label: S.columns.grade, class: 'cell-num', render: (r) => formatGrade(r.grade) },
+              ],
+              rows: stats.topRatedBooks,
+            })
+            : h('p', { class: 'muted' }, S.empty)));
+
+      if (stats.booksReadPerYear.length) renderBooksPerYearChart(c1, stats.booksReadPerYear, S.booksPerYear);
+      if (stats.averageGradePerYear.length) renderAvgGradePerYearChart(c2, stats.averageGradePerYear, S.avgGradePerYear);
+      if (stats.averageGradeByForm.length) renderAvgGradeByFormChart(c3, stats.averageGradeByForm, S.avgGradeByForm);
     },
   };
 }

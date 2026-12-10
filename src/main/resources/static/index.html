@@ -43,11 +43,24 @@
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           <span data-text="nav.readingLog"></span>
         </a>
+        <a href="#centuries" data-route="centuries">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span data-text="nav.centuries"></span>
+        </a>
+        <a href="#nationalities" data-route="nationalities">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span data-text="nav.nationalities"></span>
+        </a>
+        <a href="#statistics" data-route="statistics">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V8M17 16v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span data-text="nav.statistics"></span>
+        </a>
         <a href="#settings" data-route="settings">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           <span data-text="nav.settings"></span>
         </a>
       </nav>
+      <div class="sidebar-user" id="sidebar-user"></div>
       <p class="sidebar-note" data-text="app.sidebarNote"></p>
     </aside>
 
@@ -59,6 +72,7 @@
   <dialog id="confirm-dialog" class="dialog dialog-small"></dialog>
   <div id="toast-host" class="toast-host"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

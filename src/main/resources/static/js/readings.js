@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import { STATUS } from './constants.js';
 import { validateReading, assertValid } from './validation.js';
-import { toText, toNumberOrNull, byText } from './utils.js';
+import { toText, toNumberOrNull, byText, normalizeSearch } from './utils.js';
 
 export function normalizeReading(raw) {
   return {
@@ -26,17 +26,44 @@ export async function saveReading(raw) {
 
 export const deleteReading = (id) => store.deleteReading(id);
 
-// ---- Reading Log view model (FR-05) ------------------------------------
+// ---- Reading Log view model (FR-05 & FR-08) ----------------------------
 export function buildLogRows(data) {
   const books = new Map(data.books.map((b) => [b.id, b]));
   const authors = new Map(data.authors.map((a) => [a.id, a.name]));
   return data.readings.map((r) => {
     const book = books.get(r.bookId);
-    const names = (book?.authorIds ?? []).map((id) => authors.get(id)).filter(Boolean);
+    const authorIds = book?.authorIds ?? [];
+    const names = authorIds.map((id) => authors.get(id)).filter(Boolean);
     return {
-      id: r.id, bookId: r.bookId, title: book?.title ?? '', authors: names.join(', '),
-      status: r.status, yearRead: r.yearRead, grade: r.grade,
+      id: r.id,
+      bookId: r.bookId,
+      title: book?.title ?? '',
+      authors: names.join(', '),
+      authorIds,
+      form: book?.form ?? null,
+      themeIds: book?.themeIds ?? [],
+      status: r.status,
+      yearRead: r.yearRead,
+      grade: r.grade,
     };
+  });
+}
+
+// FR-08: Combine status, yearRead, authorId, form, themeId, and partial case-insensitive title/author search.
+export function filterLogRows(rows, filters = {}) {
+  const q = normalizeSearch(filters.query ?? '');
+  return rows.filter((r) => {
+    if (filters.status && r.status !== filters.status) return false;
+    if (filters.yearRead && String(r.yearRead ?? '') !== String(filters.yearRead)) return false;
+    if (filters.authorId && !r.authorIds.includes(Number(filters.authorId))) return false;
+    if (filters.form && r.form !== filters.form) return false;
+    if (filters.themeId && !r.themeIds.includes(Number(filters.themeId))) return false;
+    if (q) {
+      const inTitle = normalizeSearch(r.title).includes(q);
+      const inAuthor = normalizeSearch(r.authors).includes(q);
+      if (!inTitle && !inAuthor) return false;
+    }
+    return true;
   });
 }
 

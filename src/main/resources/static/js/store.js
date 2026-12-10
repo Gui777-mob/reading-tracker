@@ -1,17 +1,101 @@
 // The ONLY module that touches localStorage. Every function is async and the
 // interface is storage-agnostic: in Delivery 2 only this file is rewritten to
 // call the REST API. Errors use the API shape { status, message, errors }.
-import { STORAGE_KEY, SEED_URL, COLLECTIONS } from './constants.js';
+import { STORAGE_KEY, AUTH_STORAGE_KEY, SEED_URL, COLLECTIONS } from './constants.js';
 import { ApiError, badRequest, notFound, conflict } from './errors.js';
 import { T } from './strings.js';
 
 let seedLoading = null;
 
+// ---- Local multi-user auth store (FR-16; replaced by /api/auth/* in API integration) ----
+const DEFAULT_USER = { id: 1, username: 'reader', displayName: 'Default Reader', password: 'reader123' };
+
+function readAuthState() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.users) && parsed.currentUsername) return parsed;
+    }
+  } catch { /* fall back to default */ }
+  const initial = { users: [DEFAULT_USER], currentUsername: DEFAULT_USER.username };
+  try { localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(initial)); } catch { /* ignore */ }
+  return initial;
+}
+
+function writeAuthState(state) {
+  try {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    throw new ApiError(500, T.errors.storageWrite, []);
+  }
+}
+
+function activeStorageKey() {
+  const auth = readAuthState();
+  return auth.currentUsername === DEFAULT_USER.username
+    ? STORAGE_KEY
+    : `${STORAGE_KEY}.${auth.currentUsername}`;
+}
+
+export async function getCurrentUser() {
+  const auth = readAuthState();
+  const user = auth.users.find((u) => u.username === auth.currentUsername) ?? DEFAULT_USER;
+  return { id: user.id, username: user.username, displayName: user.displayName };
+}
+
+export async function login({ username, password }) {
+  const u = String(username ?? '').trim().toLowerCase();
+  const p = String(password ?? '');
+  const errors = [];
+  if (!u) errors.push({ field: 'username', message: 'Username is required.' });
+  if (!p) errors.push({ field: 'password', message: 'Password is required.' });
+  if (errors.length) throw badRequest(errors);
+
+  const auth = readAuthState();
+  const found = auth.users.find((x) => x.username.toLowerCase() === u && x.password === p);
+  if (!found) throw new ApiError(401, 'Invalid username or password.', []);
+  auth.currentUsername = found.username;
+  writeAuthState(auth);
+  return { id: found.id, username: found.username, displayName: found.displayName };
+}
+
+export async function register({ username, displayName, password }) {
+  const u = String(username ?? '').trim().toLowerCase();
+  const d = String(displayName ?? '').trim() || u;
+  const p = String(password ?? '');
+  const errors = [];
+  if (!u) errors.push({ field: 'username', message: 'Username is required.' });
+  else if (!/^[a-z0-9._-]{3,50}$/.test(u)) errors.push({ field: 'username', message: 'Username must be 3-50 characters (letters, numbers, ., _, -).' });
+  if (p.length < 6) errors.push({ field: 'password', message: 'Password must be at least 6 characters.' });
+  if (errors.length) throw badRequest(errors);
+
+  const auth = readAuthState();
+  if (auth.users.some((x) => x.username.toLowerCase() === u)) {
+    throw conflict(`Username "${u}" is already taken.`, [{ field: 'username', message: `Username "${u}" is already taken.` }]);
+  }
+  const created = { id: nextId(auth.users), username: u, displayName: d, password: p };
+  auth.users.push(created);
+  auth.currentUsername = created.username;
+  writeAuthState(auth);
+
+  const seed = await fetchSeed();
+  writeDb({ countries: seed.countries, authors: [], themes: [], books: [], readings: [] });
+  return { id: created.id, username: created.username, displayName: created.displayName };
+}
+
+export async function logout() {
+  const auth = readAuthState();
+  auth.currentUsername = DEFAULT_USER.username;
+  writeAuthState(auth);
+  return getCurrentUser();
+}
+
 const hasShape = (db) => COLLECTIONS.every((k) => Array.isArray(db?.[k]));
 
 function readDb() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(activeStorageKey());
     if (raw === null) return null;
     const db = JSON.parse(raw);
     return hasShape(db) ? db : null;
@@ -22,7 +106,7 @@ function readDb() {
 
 function writeDb(db) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    localStorage.setItem(activeStorageKey(), JSON.stringify(db));
   } catch {
     throw new ApiError(500, T.errors.storageWrite, []);
   }
@@ -156,7 +240,7 @@ export async function deleteTheme(id) { // used to roll back a failed multi-step
 
 // ---- Reset -------------------------------------------------------------
 export async function resetData() {
-  try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignored: overwritten below */ }
+  try { localStorage.removeItem(activeStorageKey()); } catch { /* ignored: overwritten below */ }
   const seed = await fetchSeed();
   writeDb(seed);
 }

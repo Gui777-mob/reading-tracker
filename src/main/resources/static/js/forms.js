@@ -8,6 +8,7 @@ import { allowedFields, applyStatusChange } from './status.js';
 import { validateThemeName, todayISO } from './validation.js';
 import { confirmDialog, showFormDialog, closeFormDialog } from './dialogs.js';
 import { normalizeSearch, byText } from './utils.js';
+import { searchOpenLibrary } from './openlibrary.js';
 
 // ---- Field helpers -------------------------------------------------------
 function field({ name, label, control, hint = null, required = false, group = false }) {
@@ -175,6 +176,14 @@ function createPicker({ items, selectedIds = [], searchLabel, noMatchText, noneT
     el: h('div', { class: 'picker' }, chips, search, list, empty, createRow),
     getSelectedIds: () => [...selected],
     getPendingNames: () => [...pending],
+    selectIds: (ids) => {
+      ids.forEach((id) => {
+        if (!boxes.has(id)) return;
+        selected.add(id);
+        boxes.get(id).checked = true;
+      });
+      renderChips();
+    },
   };
 }
 
@@ -288,7 +297,70 @@ export function openBookForm({ book = null, authors, themes, onSubmit }) {
     create: { label: F.newTheme, addLabel: F.addTheme, newBadge: F.newBadge },
   });
 
-  const nodes = [
+  const nodes = [];
+  if (!book) {
+    const OL = F.openLibrary;
+    const olInput = h('input', { type: 'search', class: 'ol-input', placeholder: OL.placeholder, autocomplete: 'off' });
+    const olStatus = h('p', { class: 'field-hint', 'aria-live': 'polite', hidden: true });
+    const olList = h('ul', { class: 'ol-results', hidden: true });
+    const olBtn = h('button', { type: 'button', class: 'btn btn-secondary btn-small' }, OL.search);
+
+    const runSearch = async () => {
+      const q = olInput.value.trim();
+      if (!q) return;
+      olBtn.disabled = true;
+      olList.hidden = true;
+      clear(olList);
+      olStatus.textContent = OL.searching;
+      olStatus.hidden = false;
+      try {
+        const results = await searchOpenLibrary(q, 5);
+        if (!results.length) {
+          olStatus.textContent = OL.empty;
+          return;
+        }
+        olStatus.hidden = true;
+        results.forEach((item) => {
+          const meta = [item.authors.join(', '), item.publicationYear].filter(Boolean).join(' · ');
+          const pickBtn = h('button', { type: 'button', class: 'ol-item' },
+            h('span', { class: 'ol-item-title' }, item.title),
+            meta ? h('span', { class: 'ol-item-meta' }, meta) : null);
+          pickBtn.addEventListener('click', () => {
+            title.value = item.title;
+            if (item.publicationYear !== null) year.value = String(item.publicationYear);
+            const matchedIds = [];
+            const unmatched = [];
+            item.authors.forEach((name) => {
+              const found = authors.find((a) => normalizeSearch(a.name) === normalizeSearch(name));
+              if (found) matchedIds.push(found.id);
+              else unmatched.push(name);
+            });
+            if (matchedIds.length) authorPicker.selectIds(matchedIds);
+            olList.hidden = true;
+            olStatus.textContent = unmatched.length
+              ? `${OL.filled(item.title)} ${OL.authorUnmatched(unmatched)}`
+              : OL.filled(item.title);
+            olStatus.hidden = false;
+          });
+          olList.append(h('li', {}, pickBtn));
+        });
+        olList.hidden = false;
+      } catch {
+        olStatus.textContent = OL.error;
+        olStatus.hidden = false;
+      } finally {
+        olBtn.disabled = false;
+      }
+    };
+    olBtn.addEventListener('click', runSearch);
+    olInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); } });
+    nodes.push(h('fieldset', { class: 'subform ol-box' },
+      h('legend', {}, OL.title),
+      h('div', { class: 'picker-create-row' }, olInput, olBtn),
+      olStatus, olList));
+  }
+
+  nodes.push(
     field({ name: 'title', label: F.title, control: title, required: true }).el,
     field({ name: 'authorIds', label: F.authors, control: authorPicker.el, hint: F.authorsHint, group: true }).el,
     field({ name: 'publicationYear', label: F.publicationYear, control: year, hint: F.yearHint }).el,
@@ -297,7 +369,7 @@ export function openBookForm({ book = null, authors, themes, onSubmit }) {
       field({ name: 'mode', label: F.mode, control: modeSel }).el,
       field({ name: 'content', label: F.content, control: contentSel }).el),
     field({ name: 'themes', label: F.themes, control: themePicker.el, group: true }).el,
-  ];
+  );
 
   let reading = null;
   let toggle = null;
@@ -339,5 +411,34 @@ export function openReadingForm({ reading = null, books, bookId = null, lockBook
     body: h('div', { class: 'fields' }, fields.nodes),
     getValues: () => ({ ...fields.getValues(), id: reading?.id ?? null }),
     onSubmit,
+  });
+}
+
+// FR-16: Sign in / Register modal form
+export function openAuthForm({ mode = 'login', onLogin, onRegister }) {
+  const A = T.auth;
+  const isRegister = mode === 'register';
+  const username = h('input', { type: 'text', name: 'username', autocomplete: 'username', maxlength: '50' });
+  const displayName = h('input', { type: 'text', name: 'displayName', autocomplete: 'name', maxlength: '120' });
+  const password = h('input', { type: 'password', name: 'password', autocomplete: isRegister ? 'new-password' : 'current-password' });
+  const switchBtn = h('button', {
+    type: 'button',
+    class: 'btn btn-ghost btn-small',
+    onclick: () => openAuthForm({ mode: isRegister ? 'login' : 'register', onLogin, onRegister }),
+  }, isRegister ? A.switchToLogin : A.switchToRegister);
+
+  const nodes = [
+    field({ name: 'username', label: A.username, control: username, required: true }).el,
+    isRegister ? field({ name: 'displayName', label: A.displayName, control: displayName }).el : null,
+    field({ name: 'password', label: A.password, control: password, required: true }).el,
+    h('div', { class: 'auth-switch' }, switchBtn),
+  ];
+
+  openShell({
+    title: isRegister ? A.registerTitle : A.loginTitle,
+    submitLabel: isRegister ? A.registerSubmit : A.loginSubmit,
+    body: h('div', { class: 'fields' }, nodes),
+    getValues: () => ({ username: username.value, displayName: displayName.value, password: password.value }),
+    onSubmit: isRegister ? onRegister : onLogin,
   });
 }

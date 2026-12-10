@@ -3,16 +3,31 @@ import * as store from './store.js';
 import * as authorsSvc from './authors.js';
 import * as booksSvc from './books.js';
 import * as readingsSvc from './readings.js';
+import * as analyticsSvc from './analytics.js';
 import * as view from './render.js';
 import * as forms from './forms.js';
+import { destroyCharts } from './charts.js';
 import { confirmDialog, noticeDialog, toast } from './dialogs.js';
 import { T } from './strings.js';
 import { ApiError } from './errors.js';
+import { h, clear } from './dom.js';
+import { byText } from './utils.js';
 import { STATUS, ROUTES, DEFAULT_ROUTE, DEFAULT_LOG_SORT } from './constants.js';
 
-const state = { data: null, route: null, booksQuery: '', authorsQuery: '', logSort: { ...DEFAULT_LOG_SORT } };
+const EMPTY_LOG_FILTERS = Object.freeze({ query: '', status: '', yearRead: '', authorId: '', form: '', themeId: '' });
+
+const state = {
+  user: null,
+  data: null,
+  route: null,
+  booksQuery: '',
+  authorsQuery: '',
+  logSort: { ...DEFAULT_LOG_SORT },
+  logFilters: { ...EMPTY_LOG_FILTERS },
+};
 let current = null;
 const main = document.getElementById('view');
+const userHost = document.getElementById('sidebar-user');
 
 const resolve = (path) => path.split('.').reduce((o, k) => o?.[k], T);
 
@@ -30,6 +45,48 @@ const run = (fn) => async (...args) => {
   }
 };
 
+function renderSidebarUser() {
+  if (!userHost || !state.user) return;
+  clear(userHost);
+  const A = T.auth;
+  const isDefault = state.user.username === 'reader';
+  userHost.append(
+    h('p', { class: 'sidebar-user-name' }, A.signedInAs(state.user.displayName)),
+    h('div', { class: 'sidebar-user-actions' },
+      h('button', { type: 'button', class: 'btn btn-small sidebar-btn', onclick: openAuthModal }, A.switchAccount),
+      !isDefault
+        ? h('button', { type: 'button', class: 'btn btn-small sidebar-btn', onclick: run(signOut) }, A.signOut)
+        : null));
+}
+
+function openAuthModal() {
+  forms.openAuthForm({
+    mode: 'login',
+    onLogin: async (creds) => {
+      state.user = await store.login(creds);
+      state.logFilters = { ...EMPTY_LOG_FILTERS };
+      renderSidebarUser();
+      await reload();
+      toast(T.auth.signedInToast(state.user.displayName));
+    },
+    onRegister: async (payload) => {
+      state.user = await store.register(payload);
+      state.logFilters = { ...EMPTY_LOG_FILTERS };
+      renderSidebarUser();
+      await reload();
+      toast(T.auth.registeredToast(state.user.displayName));
+    },
+  });
+}
+
+async function signOut() {
+  state.user = await store.logout();
+  state.logFilters = { ...EMPTY_LOG_FILTERS };
+  renderSidebarUser();
+  await reload();
+  toast(T.auth.signedOutToast);
+}
+
 async function reload() {
   state.data = await store.getAllData();
   refresh();
@@ -41,7 +98,23 @@ function model() {
     case 'dashboard': return { stats: readingsSvc.computeStats(d) };
     case 'books': return { rows: booksSvc.buildBookRows(d, state.booksQuery), query: state.booksQuery, total: d.books.length };
     case 'authors': return { rows: authorsSvc.buildAuthorRows(d, state.authorsQuery), query: state.authorsQuery, total: d.authors.length };
-    case 'reading-log': return { rows: readingsSvc.sortLogRows(readingsSvc.buildLogRows(d), state.logSort), sort: state.logSort, total: d.readings.length };
+    case 'reading-log': {
+      const allRows = readingsSvc.buildLogRows(d);
+      const filtered = readingsSvc.filterLogRows(allRows, state.logFilters);
+      const years = [...new Set(d.readings.map((r) => r.yearRead).filter((y) => y != null))].sort((a, b) => b - a);
+      const authors = d.authors.slice().sort((a, b) => byText(a.name, b.name));
+      const themes = d.themes.slice().sort((a, b) => byText(a.name, b.name));
+      return {
+        rows: readingsSvc.sortLogRows(filtered, state.logSort),
+        sort: state.logSort,
+        total: d.readings.length,
+        filters: state.logFilters,
+        options: { years, authors, themes },
+      };
+    }
+    case 'centuries': return { groups: analyticsSvc.buildBooksByCentury(d) };
+    case 'nationalities': return { groups: analyticsSvc.buildAuthorsByNationality(d) };
+    case 'statistics': return { stats: analyticsSvc.buildStatistics(d) };
     default: return { counts: { books: d.books.length, authors: d.authors.length, readings: d.readings.length, themes: d.themes.length } };
   }
 }
@@ -118,7 +191,10 @@ async function resetData() {
   const ok = await confirmDialog({ title: S.confirmTitle, message: S.confirmMessage, confirmLabel: S.confirmLabel, danger: true });
   if (!ok) return;
   await store.resetData();
-  state.booksQuery = ''; state.authorsQuery = ''; state.logSort = { ...DEFAULT_LOG_SORT };
+  state.booksQuery = '';
+  state.authorsQuery = '';
+  state.logSort = { ...DEFAULT_LOG_SORT };
+  state.logFilters = { ...EMPTY_LOG_FILTERS };
   await reload();
   toast(S.done);
 }
@@ -128,6 +204,7 @@ const flip = (dir) => (dir === 'asc' ? 'desc' : 'asc');
 
 // ---- Routing ---------------------------------------------------------------
 function mountRoute() {
+  destroyCharts();
   switch (state.route) {
     case 'books': current = view.mountBooks(main, {
       onSearch: (q) => { state.booksQuery = q; refresh(); }, onAdd: addBook, onEdit: editBook,
@@ -138,7 +215,12 @@ function mountRoute() {
       onAdd: addReading, onEdit: editReading, onDelete: run(deleteReading), onReread: addReadingFor,
       onSort: (key) => { state.logSort = state.logSort.key === key ? { key, dir: flip(state.logSort.dir) } : { key, dir: defaultDir(key) }; refresh(); },
       onSortKey: (key) => { state.logSort = { key, dir: defaultDir(key) }; refresh(); },
-      onSortDir: () => { state.logSort = { ...state.logSort, dir: flip(state.logSort.dir) }; refresh(); } }); break;
+      onSortDir: () => { state.logSort = { ...state.logSort, dir: flip(state.logSort.dir) }; refresh(); },
+      onFilterChange: (patch) => { state.logFilters = { ...state.logFilters, ...patch }; refresh(); },
+      onClearFilters: () => { state.logFilters = { ...EMPTY_LOG_FILTERS }; refresh(); } }); break;
+    case 'centuries': current = view.mountCenturies(main); break;
+    case 'nationalities': current = view.mountNationalities(main); break;
+    case 'statistics': current = view.mountStatistics(main); break;
     case 'settings': current = view.mountSettings(main, { onReset: run(resetData) }); break;
     default: current = view.mountDashboard(main);
   }
@@ -178,6 +260,8 @@ function showFatal(err) {
 
 async function init() {
   try {
+    state.user = await store.getCurrentUser();
+    renderSidebarUser();
     state.data = await store.getAllData(); // first run loads seed.json
     navigate();
   } catch (err) { showFatal(err); }
