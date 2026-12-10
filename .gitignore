@@ -1,0 +1,15 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### Local H2 database files (must not be committed) ###
+data/
+
+### IDE / OS ###
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
