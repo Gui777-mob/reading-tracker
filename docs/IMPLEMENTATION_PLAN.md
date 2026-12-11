@@ -1,12 +1,12 @@
 # Guia e Plano de Implementação – Reading Tracker (Entrega 2: Full Stack)
 
-Este documento registra o que já foi implementado no repositório e orienta os demais membros da equipe na conclusão da **integração do Frontend (`store.js`) com a API** e na **verificação final**.
+Este documento registra o que já foi implementado no repositório e orienta a equipe na conclusão da **verificação final e entrega**.
 
 ---
 
 ## 1. Status Atual da Implementação
 
-### Concluído (Backend completo com Controllers REST + Frontend completo)
+### Concluído (Backend completo com Controllers REST + Frontend integrado à API)
 - **Projeto Spring Boot 4.0.10 (Java 21)** com Maven Wrapper (`mvnw`, `mvnw.cmd`, `.mvn/`), H2 em arquivo (`jdbc:h2:file:./data/readingtracker`), H2 Console (`spring-boot-h2console`), Spring Data JPA, Bean Validation e Spring Security (**FR-16**).
 - **Entidades JPA** (`br.edu.unifalmg.readingtracker.entity`): `UserAccount`, `Country`, `Theme`, `Author`, `Book` (com cascade delete para `Reading`), `Reading`.
 - **Repositórios** (`repository/`): `UserAccountRepository`, `CountryRepository`, `ThemeRepository`, `AuthorRepository`, `BookRepository`, `ReadingRepository`.
@@ -30,56 +30,22 @@ Este documento registra o que já foi implementado no repositório e orienta os 
   - `ResetController` (`POST /api/reset`)
   - `AuthController` (`GET /api/auth/me`, `POST /api/auth/register`, `/login`, `/logout` com persistência de `SecurityContext` via `HttpSessionSecurityContextRepository`)
   - `AnalyticsController` (`GET /api/analytics/centuries`, `/nationalities`, `/statistics`)
+- **Integração do Frontend com a API REST** (`src/main/resources/static/`):
+  - `js/store.js` reescrito com `fetch` usando URLs relativas (`/api/...`) e `credentials: 'same-origin'`, sem persistência em `localStorage`.
+  - `js/strings.js` atualizado para refletir a persistência no banco de dados do servidor.
+  - `src/main/resources/static/data/seed.json` removido.
+  - Todas as telas implementadas: **FR-01 a FR-07** (Core), **FR-08** (Filtros no *Reading Log*), **FR-10** (*By Century*), **FR-11** (*By Nationality*), **FR-12 & FR-13** (*Statistics & Charts* com Chart.js), **FR-14** (*Autofill from Open Library*) e **FR-16** (Widget de conta + modal *Sign in / Create account*).
 - **Testes automatizados de serviço** (`ReadingTrackerServiceTests.java` — todos passando com `.\mvnw.cmd test` / `./mvnw test`).
-- **Frontend movido para `src/main/resources/static/`** com todas as telas implementadas:
-  - **FR-01 a FR-07** (Core)
-  - **FR-08** (Filtros combináveis e busca no *Reading Log*)
-  - **FR-10** (Tela *By Century*)
-  - **FR-11** (Tela *By Nationality*)
-  - **FR-12 & FR-13** (Tela *Statistics & Charts* com Chart.js)
-  - **FR-14** (*Autofill from Open Library* no formulário de novo livro)
-  - **FR-16** (Widget de conta na sidebar + modal *Sign in / Create account*)
 
 ---
 
-## 2. Próximas Tarefas (Guia para os outros membros da equipe)
+## 2. Próximas Tarefas
 
-### Tarefa A – Integrar o Frontend com a API (`src/main/resources/static/js/store.js`)
-
-Reescreva **apenas** `src/main/resources/static/js/store.js` para substituir `localStorage` por chamadas `fetch` usando **URLs relativas** (`/api/...`):
-
-1. Crie uma função auxiliar `apiFetch(url, options = {})`:
-   - Envie `headers: { 'Content-Type': 'application/json' }` e `credentials: 'same-origin'`.
-   - Se `res.status === 204`, retorne `null`.
-   - Se `!res.ok`, leia o JSON `{ status, message, errors }` e lance `new ApiError(body.status ?? res.status, body.message ?? 'Request failed', body.errors ?? [])`.
-   - Caso contrário, retorne `res.json()`.
-2. Mapeie cada função exportada de `store.js`:
-   - `getCountries()` → `GET /api/countries`
-   - `getAuthors()` → `GET /api/authors`
-   - `getThemes()` → `GET /api/themes`
-   - `getBooks()` → `GET /api/books`
-   - `getReadings()` → `GET /api/readings`
-   - `getAllData()` → `Promise.all([getCountries(), getAuthors(), getThemes(), getBooks(), getReadings()])`
-   - `saveAuthor(author)` → `author.id == null ? POST /api/authors : PUT /api/authors/${author.id}`
-   - `deleteAuthor(id)` → `DELETE /api/authors/${id}`
-   - `saveBook(book)` → `book.id == null ? POST /api/books : PUT /api/books/${book.id}`
-   - `deleteBook(id)` → `DELETE /api/books/${id}`
-   - `saveReading(reading)` → `reading.id == null ? POST /api/books/${reading.bookId}/readings : PUT /api/readings/${reading.id}`
-   - `deleteReading(id)` → `DELETE /api/readings/${id}`
-   - `saveTheme(theme)` → `POST /api/themes`
-   - `deleteTheme(id)` → `DELETE /api/themes/${id}`
-   - `resetData()` → `POST /api/reset`
-   - `getCurrentUser()`, `login()`, `register()`, `logout()` → `/api/auth/me`, `/api/auth/login`, `/api/auth/register`, `/api/auth/logout`.
-3. Remova `src/main/resources/static/data/seed.json` e garanta que **nenhum** dado da aplicação fique em `localStorage`.
-4. Atualize `app.sidebarNote` e `settings.subtitle` em `strings.js` para refletir persistência no servidor/banco de dados.
-
----
-
-### Tarefa B – Verificação Final e Entrega
+### Verificação Final e Entrega
 
 1. Adicionar testes HTTP com `MockMvc` para os controllers (`200`, `201`, `204`, `400`, `404`, `409`).
-2. Rodar `.\mvnw.cmd test` e confirmar 100% de sucesso.
-3. Subir com `.\mvnw.cmd spring-boot:run`, abrir `http://localhost:8080`, testar todas as FRs, **reiniciar o servidor** e confirmar que os dados persistem no H2 (`./data/readingtracker`).
+2. Rodar `.\mvnw.cmd test` (ou `./mvnw test`) e confirmar 100% de sucesso.
+3. Subir com `.\mvnw.cmd spring-boot:run` (ou `./mvnw spring-boot:run`), abrir `http://localhost:8080`, testar todas as FRs, **reiniciar o servidor** e confirmar que os dados persistem no H2 (`./data/readingtracker`).
 4. Gravar o vídeo (máx. 15 min), atualizar o link do vídeo no `README.md` e criar/enviar a tag `delivery-2`:
    ```bash
    git tag delivery-2

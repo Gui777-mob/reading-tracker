@@ -3,7 +3,7 @@
 export const plural = (n, word) => `${n} ${n === 1 ? word : word + 's'}`;
 
 export const T = {
-  app: { name: 'Reading Tracker', sidebarNote: 'Your data is stored in this browser.' },
+  app: { name: 'Reading Tracker', sidebarNote: 'Your data is stored in the server database.' },
   nav: {
     dashboard: 'Dashboard', books: 'Books', authors: 'Authors', readingLog: 'Reading Log',
     centuries: 'By Century', nationalities: 'By Nationality', statistics: 'Statistics', settings: 'Settings',
@@ -165,7 +165,7 @@ export const T = {
     },
   },
   settings: {
-    title: 'Settings', subtitle: 'Manage the data stored in this browser.',
+    title: 'Settings', subtitle: 'Manage the data stored in the server database.',
     reset: {
       title: 'Reset data',
       text: 'Discard every change and restore the original data from seed.json. IDs return to their original values.',
@@ -174,7 +174,7 @@ export const T = {
       done: 'Data restored from seed.json.',
     },
     storage: {
-      title: 'Stored in this browser',
+      title: 'Stored in the database',
       summary: (c) => `${plural(c.books, 'book')}, ${plural(c.authors, 'author')}, ${plural(c.readings, 'reading')}, ${plural(c.themes, 'theme')}.`,
     },
   },

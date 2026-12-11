@@ -55,7 +55,7 @@ reading-tracker/
 ├── mvnw / mvnw.cmd
 ├── pom.xml
 ├── docs/
-│   └── IMPLEMENTATION_PLAN.md       (guia de implementação para Controllers e integração)
+│   └── IMPLEMENTATION_PLAN.md       (guia de implementação e verificação final)
 └── src/
     ├── main/
     │   ├── java/br/edu/unifalmg/readingtracker/
@@ -88,13 +88,13 @@ reading-tracker/
 ### Obrigatórios (Core)
 | ID | Requisito | Status |
 |---|---|---|
-| **FR-01** | Gerenciar autores (CRUD, nome único case-insensitive, país fixo, datas, bloqueio de exclusão com livros vinculados) | Implementado (Backend completo + Frontend; integração do `store.js` pendente) |
-| **FR-02** | Gerenciar livros (CRUD, autores e temas selecionados, criar tema no formulário, apenas título obrigatório) | Implementado (Backend completo + Frontend; integração do `store.js` pendente) |
-| **FR-03** | Gerenciar leituras (CRUD, seção opcional *First Reading*, exclusão de livro em cascata com confirmação) | Implementado (Backend completo + Frontend; integração do `store.js` pendente) |
-| **FR-04** | Fluxo de status (*Want to read*, *Reading*, *Paused*, *Read*, *Abandoned* e regras de limpeza/confirmação) | Implementado (Backend completo + Frontend; integração do `store.js` pendente) |
+| **FR-01** | Gerenciar autores (CRUD, nome único case-insensitive, país fixo, datas, bloqueio de exclusão com livros vinculados) | Implementado |
+| **FR-02** | Gerenciar livros (CRUD, autores e temas selecionados, criar tema no formulário, apenas título obrigatório) | Implementado |
+| **FR-03** | Gerenciar leituras (CRUD, seção opcional *First Reading*, exclusão de livro em cascata com confirmação) | Implementado |
+| **FR-04** | Fluxo de status (*Want to read*, *Reading*, *Paused*, *Read*, *Abandoned* e regras de limpeza/confirmação) | Implementado |
 | **FR-05** | Reading Log ordenável por coluna, `"-"` para ausentes ordenados por último, padrão ano desc + ID asc | Implementado |
-| **FR-06** | Validação das regras da Seção 4 no cliente e no servidor, com mensagens por campo | Implementado (Frontend + Service/GlobalExceptionHandler) |
-| **FR-07** | Seed carregado apenas no primeiro acesso; dados persistem após restart; ação *Reset Data* | Implementado (Backend completo + Frontend; integração do `store.js` pendente) |
+| **FR-06** | Validação das regras da Seção 4 no cliente e no servidor, com mensagens por campo | Implementado |
+| **FR-07** | Seed carregado apenas no primeiro acesso; dados persistem após restart; ação *Reset Data* | Implementado |
 
 ### Opcionais (Seção 13)
 | ID | Requisito | Status |
@@ -107,7 +107,7 @@ reading-tracker/
 | **FR-13** | Charts (gráficos via Chart.js para estatísticas do FR-12) | Implementado |
 | **FR-14** | Autofill from Open Library (busca via `fetch` no cadastro de livro) | Implementado |
 | **FR-15** | Import / Export (CSV/JSON) | Não implementado |
-| **FR-16** | Users and login (Spring Security + contas privadas + modal de login/registro) | Implementado (Backend completo + Frontend; integração do `store.js` pendente) |
+| **FR-16** | Users and login (Spring Security + contas privadas + modal de login/registro) | Implementado |
 | **FR-17** | Banco externo com Docker | Não implementado |
 | **FR-18** | DTOs dedicados, Mapper e `@RestControllerAdvice` global | Implementado |
 
@@ -207,11 +207,11 @@ Response (`201 Created`):
 
 ## Vídeo de Demonstração (Entrega 2)
 
-- Link do vídeo (máx. 15 min): *(a ser adicionado após a integração final do frontend e testes)*
+- Link do vídeo (máx. 15 min): *(a ser adicionado após os testes finais e gravação)*
 
 ## Declaração de Uso de IA (Seção 10)
 
 | Ferramenta | Uso | Partes afetadas |
 |---|---|---|
 | Antigravity (Gemini) | Planejamento arquitetural, scaffold Spring Boot 4.0.10, implementação de entidades, repositórios, DTOs, mappers, exceções globais, serviços, segurança, testes de serviço e telas opcionais do frontend | `pom.xml`, `src/main/java/.../{config,domain,entity,repository,dto,mapper,exception,service}/`, `src/test/`, `src/main/resources/static/js/{analytics,charts,openlibrary,render,forms,store,readings,app,strings,constants}.js`, `docs/IMPLEMENTATION_PLAN.md`, `README.md` |
-| Gemini | Implementação da camada REST (`controller/`) e atualização da documentação | `src/main/java/.../controller/`, `docs/IMPLEMENTATION_PLAN.md`, `README.md` |
+| Gemini | Implementação da camada REST (`controller/`), integração do frontend com a API (`store.js` e `strings.js`) e atualização da documentação | `src/main/java/.../controller/`, `src/main/resources/static/js/{store,strings}.js`, `docs/IMPLEMENTATION_PLAN.md`, `README.md` |
