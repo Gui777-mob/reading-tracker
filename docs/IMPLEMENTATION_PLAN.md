@@ -35,7 +35,7 @@ Este documento registra o que já foi implementado no repositório e orienta a e
   - `js/strings.js` atualizado para refletir a persistência no banco de dados do servidor.
   - `src/main/resources/static/data/seed.json` removido.
   - Todas as telas implementadas: **FR-01 a FR-07** (Core), **FR-08** (Filtros no *Reading Log*), **FR-10** (*By Century*), **FR-11** (*By Nationality*), **FR-12 & FR-13** (*Statistics & Charts* com Chart.js), **FR-14** (*Autofill from Open Library*) e **FR-16** (Widget de conta + modal *Sign in / Create account*).
-- **Testes automatizados de serviço** (`ReadingTrackerServiceTests.java` — todos passando com `.\mvnw.cmd test` / `./mvnw test`).
+- **Testes automatizados** (`ReadingTrackerApplicationTests.java`, `ReadingTrackerServiceTests.java` e `ReadingTrackerControllerTests.java` com `MockMvc` — todos os 12 testes passando com `.\mvnw.cmd test` / `./mvnw test`).
 
 ---
 
@@ -43,8 +43,8 @@ Este documento registra o que já foi implementado no repositório e orienta a e
 
 ### Verificação Final e Entrega
 
-1. Adicionar testes HTTP com `MockMvc` para os controllers (`200`, `201`, `204`, `400`, `404`, `409`).
-2. Rodar `.\mvnw.cmd test` (ou `./mvnw test`) e confirmar 100% de sucesso.
+1. ~~Adicionar testes HTTP com `MockMvc` para os controllers (`200`, `201`, `204`, `400`, `404`, `409`).~~ ✅ Concluído
+2. ~~Rodar `.\mvnw.cmd test` (ou `./mvnw test`) e confirmar 100% de sucesso.~~ ✅ Concluído (12/12 testes passando)
 3. Subir com `.\mvnw.cmd spring-boot:run` (ou `./mvnw spring-boot:run`), abrir `http://localhost:8080`, testar todas as FRs, **reiniciar o servidor** e confirmar que os dados persistem no H2 (`./data/readingtracker`).
 4. Gravar o vídeo (máx. 15 min), atualizar o link do vídeo no `README.md` e criar/enviar a tag `delivery-2`:
    ```bash

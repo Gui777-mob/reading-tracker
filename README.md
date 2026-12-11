@@ -78,7 +78,9 @@ reading-tracker/
     │           └── js/              (app, store, authors, books, readings, analytics, charts, openlibrary, status, validation, render, forms, dialogs, strings, constants, errors, utils, dom)
     └── test/
         ├── java/br/edu/unifalmg/readingtracker/
-        │   └── ReadingTrackerServiceTests.java
+        │   ├── ReadingTrackerApplicationTests.java
+        │   ├── ReadingTrackerServiceTests.java
+        │   └── ReadingTrackerControllerTests.java
         └── resources/
             └── application-test.properties
 ```
@@ -214,4 +216,4 @@ Response (`201 Created`):
 | Ferramenta | Uso | Partes afetadas |
 |---|---|---|
 | Antigravity (Gemini) | Planejamento arquitetural, scaffold Spring Boot 4.0.10, implementação de entidades, repositórios, DTOs, mappers, exceções globais, serviços, segurança, testes de serviço e telas opcionais do frontend | `pom.xml`, `src/main/java/.../{config,domain,entity,repository,dto,mapper,exception,service}/`, `src/test/`, `src/main/resources/static/js/{analytics,charts,openlibrary,render,forms,store,readings,app,strings,constants}.js`, `docs/IMPLEMENTATION_PLAN.md`, `README.md` |
-| Gemini | Implementação da camada REST (`controller/`), integração do frontend com a API (`store.js` e `strings.js`) e atualização da documentação | `src/main/java/.../controller/`, `src/main/resources/static/js/{store,strings}.js`, `docs/IMPLEMENTATION_PLAN.md`, `README.md` |
+| Gemini | Implementação da camada REST (`controller/`), integração do frontend com a API (`store.js` e `strings.js`), testes HTTP com `MockMvc` e atualização da documentação | `src/main/java/.../controller/`, `src/main/resources/static/js/{store,strings}.js`, `src/test/.../ReadingTrackerControllerTests.java`, `docs/IMPLEMENTATION_PLAN.md`, `README.md` |
