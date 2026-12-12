@@ -54,8 +54,6 @@ reading-tracker/
 ├── .mvn/wrapper/
 ├── mvnw / mvnw.cmd
 ├── pom.xml
-├── docs/
-│   └── IMPLEMENTATION_PLAN.md       (guia de implementação e verificação final)
 └── src/
     ├── main/
     │   ├── java/br/edu/unifalmg/readingtracker/
@@ -209,11 +207,11 @@ Response (`201 Created`):
 
 ## Vídeo de Demonstração (Entrega 2)
 
-- Link do vídeo (máx. 15 min): *(a ser adicionado após os testes finais e gravação)*
+- **Link do vídeo (Google Drive):** [Assistir à demonstração (máx. 15 min)](https://drive.google.com/drive/folders/1IhK5qzRvEXXRmjuLuiYyL21ZkV7Hsh99)
 
 ## Declaração de Uso de IA (Seção 10)
 
 | Ferramenta | Uso | Partes afetadas |
 |---|---|---|
-| Antigravity (Gemini) | Planejamento arquitetural, scaffold Spring Boot 4.0.10, implementação de entidades, repositórios, DTOs, mappers, exceções globais, serviços, segurança, testes de serviço e telas opcionais do frontend | `pom.xml`, `src/main/java/.../{config,domain,entity,repository,dto,mapper,exception,service}/`, `src/test/`, `src/main/resources/static/js/{analytics,charts,openlibrary,render,forms,store,readings,app,strings,constants}.js`, `docs/IMPLEMENTATION_PLAN.md`, `README.md` |
-| Gemini | Implementação da camada REST (`controller/`), integração do frontend com a API (`store.js` e `strings.js`), testes HTTP com `MockMvc` e atualização da documentação | `src/main/java/.../controller/`, `src/main/resources/static/js/{store,strings}.js`, `src/test/.../ReadingTrackerControllerTests.java`, `docs/IMPLEMENTATION_PLAN.md`, `README.md` |
+| Antigravity (Gemini) | Planejamento arquitetural, scaffold Spring Boot 4.0.10, implementação de entidades, repositórios, DTOs, mappers, exceções globais, serviços, segurança, testes de serviço e telas opcionais do frontend | `pom.xml`, `src/main/java/.../{config,domain,entity,repository,dto,mapper,exception,service}/`, `src/test/`, `src/main/resources/static/js/{analytics,charts,openlibrary,render,forms,store,readings,app,strings,constants}.js`, `README.md` |
+| Gemini | Implementação da camada REST (`controller/`), integração do frontend com a API (`store.js` e `strings.js`), testes HTTP com `MockMvc` e atualização da documentação | `src/main/java/.../controller/`, `src/main/resources/static/js/{store,strings}.js`, `src/test/.../ReadingTrackerControllerTests.java`, `README.md` |
