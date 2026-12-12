@@ -54,7 +54,7 @@ export async function register(payload) {
 
 export async function logout() {
   await apiFetch('/api/auth/logout', { method: 'POST' });
-  return getCurrentUser();
+  return null;
 }
 
 // ---- Reads -------------------------------------------------------------

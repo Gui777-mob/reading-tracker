@@ -46,44 +46,67 @@ const run = (fn) => async (...args) => {
 };
 
 function renderSidebarUser() {
-  if (!userHost || !state.user) return;
+  if (!userHost) return;
   clear(userHost);
   const A = T.auth;
-  const isDefault = state.user.username === 'reader';
+  if (!state.user) {
+    userHost.append(
+      h('p', { class: 'sidebar-user-name' }, A.notSignedIn),
+      h('div', { class: 'sidebar-user-actions' },
+        h('button', { type: 'button', class: 'btn btn-small sidebar-btn', onclick: () => openAuthModal('login') }, A.signIn)));
+    return;
+  }
   userHost.append(
     h('p', { class: 'sidebar-user-name' }, A.signedInAs(state.user.displayName)),
     h('div', { class: 'sidebar-user-actions' },
-      h('button', { type: 'button', class: 'btn btn-small sidebar-btn', onclick: openAuthModal }, A.switchAccount),
-      !isDefault
-        ? h('button', { type: 'button', class: 'btn btn-small sidebar-btn', onclick: run(signOut) }, A.signOut)
-        : null));
+      h('button', { type: 'button', class: 'btn btn-small sidebar-btn', onclick: () => openAuthModal('login') }, A.switchAccount),
+      h('button', { type: 'button', class: 'btn btn-small sidebar-btn', onclick: run(signOut) }, A.signOut)));
 }
 
-function openAuthModal() {
+function showAuthGate() {
+  destroyCharts();
+  current = null;
+  const A = T.auth;
+  clear(main);
+  main.append(
+    h('div', { class: 'empty' },
+      h('h2', {}, A.welcomeTitle),
+      h('p', {}, A.welcomeText),
+      h('p', { class: 'muted' }, A.demoHint),
+      h('div', { class: 'page-actions' },
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => openAuthModal('login') }, A.loginSubmit),
+        h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => openAuthModal('register') }, A.registerSubmit))));
+}
+
+function openAuthModal(mode = 'login') {
   forms.openAuthForm({
-    mode: 'login',
+    mode,
     onLogin: async (creds) => {
       state.user = await store.login(creds);
       state.logFilters = { ...EMPTY_LOG_FILTERS };
       renderSidebarUser();
-      await reload();
+      state.data = await store.getAllData();
+      navigate();
       toast(T.auth.signedInToast(state.user.displayName));
     },
     onRegister: async (payload) => {
       state.user = await store.register(payload);
       state.logFilters = { ...EMPTY_LOG_FILTERS };
       renderSidebarUser();
-      await reload();
+      state.data = await store.getAllData();
+      navigate();
       toast(T.auth.registeredToast(state.user.displayName));
     },
   });
 }
 
 async function signOut() {
-  state.user = await store.logout();
+  await store.logout();
+  state.user = null;
+  state.data = null;
   state.logFilters = { ...EMPTY_LOG_FILTERS };
   renderSidebarUser();
-  await reload();
+  showAuthGate();
   toast(T.auth.signedOutToast);
 }
 
@@ -260,11 +283,20 @@ function showFatal(err) {
 
 async function init() {
   try {
+    state.data = await store.getAllData();
     state.user = await store.getCurrentUser();
     renderSidebarUser();
-    state.data = await store.getAllData(); // first run loads seed.json
     navigate();
-  } catch (err) { showFatal(err); }
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      state.user = null;
+      state.data = null;
+      renderSidebarUser();
+      showAuthGate();
+      return;
+    }
+    showFatal(err);
+  }
 }
 
 applyStaticText();

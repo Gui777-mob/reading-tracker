@@ -1,6 +1,4 @@
 // Configuration and controlled values (US English).
-export const STORAGE_KEY = 'readingTracker.data.v1';
-export const SEED_URL = 'data/seed.json';
 export const COLLECTIONS = ['countries', 'authors', 'themes', 'books', 'readings'];
 
 export const FORMS = ['Novel', 'Novella', 'Short Story', 'Short Story Collection', 'Play', 'Essay', 'Treatise', 'Diary', 'Graphic Novel'];
@@ -30,4 +28,3 @@ export const MISSING = '-';
 export const ROUTES = ['dashboard', 'books', 'authors', 'reading-log', 'centuries', 'nationalities', 'statistics', 'settings'];
 export const DEFAULT_ROUTE = 'dashboard';
 export const DEFAULT_LOG_SORT = Object.freeze({ key: 'yearRead', dir: 'desc' });
-export const AUTH_STORAGE_KEY = 'readingTracker.auth.v1';

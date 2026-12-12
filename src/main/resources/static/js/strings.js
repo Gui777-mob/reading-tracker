@@ -148,7 +148,12 @@ export const T = {
     switchToLogin: 'Already have an account? Sign in',
     signedInToast: (name) => `Signed in as ${name}.`,
     registeredToast: (name) => `Account created for ${name}.`,
-    signedOutToast: 'Switched back to Default Reader.',
+    signedOutToast: 'Signed out.',
+    notSignedIn: 'Not signed in',
+    signIn: 'Sign in',
+    welcomeTitle: 'Welcome to Reading Tracker',
+    welcomeText: 'Sign in to access your reading log, or create a new private account.',
+    demoHint: 'Default seeded account: username "reader", password "reader123".',
   },
   reading: {
     addTitle: 'Add Reading', editTitle: 'Edit Reading', rereadTitle: 'Re-read',
@@ -168,7 +173,7 @@ export const T = {
     title: 'Settings', subtitle: 'Manage the data stored in the server database.',
     reset: {
       title: 'Reset data',
-      text: 'Discard every change and restore the original data from seed.json. IDs return to their original values.',
+      text: 'Discard every change and restore the original seed data in the database. Newly created records receive new database IDs.',
       button: 'Reset Data', confirmTitle: 'Reset all data?', confirmLabel: 'Reset data',
       confirmMessage: 'Every book, author, theme and reading you added or changed will be lost. The original data will be restored.',
       done: 'Data restored from seed.json.',
